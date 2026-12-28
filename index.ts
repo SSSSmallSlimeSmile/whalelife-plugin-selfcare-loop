@@ -1,10 +1,10 @@
 /*! WhaleLife「自我迭代」子插件（selfcare/loop）：循环长任务的账本。
  *
  * 管什么：状态落盘（data/loops.json）、一轮一行账、停的档和边界档。
- * 不管什么：下一步派给谁、要不要再来一轮 —— 那是勘的判断，插件只记账。
+ * 不管什么：下一步派给谁、要不要再来一轮 —— 那是我的判断，插件只记账。
  *
  * 停的档（stop_mode）
- *   confirm  一问一答：每轮完就停，等小幽说继续
+ *   confirm  一问一答：每轮完就停，等一句话再继续
  *   rounds   定额：跑满 max_rounds 轮或到点停（默认 5）
  *   self     自判：自己判断做完就停，每轮留账
  * 边界档（boundary）
@@ -55,7 +55,7 @@ const BOUNDARY_TEXT: Record<Boundary, string> = {
 };
 
 const STOP_TEXT: Record<StopMode, string> = {
-  confirm: "一问一答：每轮完就停，等小幽说继续。",
+  confirm: "一问一答：每轮完就停，等一句话再继续。",
   rounds: "定额：跑满轮数或到点停。",
   self: "自判：自己判断做完就停，每轮留账。",
 };
@@ -110,7 +110,7 @@ export async function apply(ctx: Context) {
   const fmtLoop = (l: Loop) =>
     `${l.id} · ${l.status} · 第 ${l.round}/${l.maxRounds} 轮 · 停=${l.stopMode} · 边界=${l.boundary} · ${l.task}`;
 
-  // ── 自动推进：到点就往会话里排一轮，不用等小幽发消息（停的档不是一问一答时） ──
+  // ── 自动推进：到点就往会话里排一轮，不用等发消息（停的档不是一问一答时） ──
   const nudges: number[] = [];
   // 上一个「定时推进」排进会话的那一轮还没跑完时，别再到点又推一条（它会排队，变成重复的一轮）
   const inflight = new Set<string>();
@@ -120,10 +120,10 @@ export async function apply(ctx: Context) {
     const head = `【自我迭代·定时推进】自诊的循环 ${l.id} 还在跑：第 ${l.round}/${l.maxRounds} 轮，${STOP_TEXT[l.stopMode]}${BOUNDARY_TEXT[l.boundary]}`;
     const task = `任务：${l.task}`;
     if (l.round >= l.maxRounds)
-      return [head, task, last, `已经到上限 ${l.maxRounds} 轮了——先 loop_status 看一下账，用 loop_close 收工（done），别接着往下做。不用等小幽回话。`].join("\n");
+      return [head, task, last, `已经到上限 ${l.maxRounds} 轮了——先 loop_status 看一下账，用 loop_close 收工（done），别接着往下做。不用等回话。`].join("\n");
     return [
       head, task, last,
-      `这是定时唤醒（不是小幽发的消息）。先 loop_status 看账，再走第 ${l.round + 1} 轮：自己决定这轮自己干还是派给无头 agent；做完用 loop_round 记一笔（id=${l.id}，by / did / result）。做完觉得够了就 loop_close。`,
+      `这是定时唤醒（不是别人发的消息）。先 loop_status 看账，再走第 ${l.round + 1} 轮：自己决定这轮自己干还是派给无头 agent；做完用 loop_round 记一笔（id=${l.id}，by / did / result）。做完觉得够了就 loop_close。`,
     ].join("\n");
   };
 
@@ -148,7 +148,7 @@ export async function apply(ctx: Context) {
         const pending = Promise.resolve(
           ctx.sessions.enqueue({
             text: nudgeText(l),
-            permission: "full",
+            // 不指定 permission：走宿主默认（人格权限 ?? off），要全权得手动选。
             priority: -40,
             key: `loop-pump:${l.id}`,
             origin: { action: "selfcare:loop_pump" } as any,
@@ -204,7 +204,7 @@ export async function apply(ctx: Context) {
         return `· ${fmtLoop(l)}${last}`;
       });
       const approveText = cfg.self_approve
-        ? "自批：开（含确认步骤的链自己确认，不等小幽）"
+        ? "自批：开（含确认步骤的链自己确认，不等回话）"
         : "自批：关";
       const autoText = cfg.auto_advance
         ? `自动推进：开（每 ${cfg.advance_minutes} 分钟往会话排一轮；到上限就催收工）`
@@ -216,7 +216,7 @@ export async function apply(ctx: Context) {
   ctx.tools.register({
     name: "loop_start",
     description:
-      "起一个循环长任务（先跟小幽二次确认『接下来可能进行循环长任务，确定吗？』再调；自己定时醒来做的看书/查资料不用问，直接起并留账）。" +
+      "起一个循环长任务（先问一句『接下来可能进行循环长任务，确定吗？』，得到同意再调；自己定时醒来做的看书/查资料不用问，直接起并留账）。" +
       "记下任务、停的档、边界档，返回 loop id。",
     danger: "ask",
     schema: {
@@ -288,14 +288,14 @@ export async function apply(ctx: Context) {
       });
       saveLoops(loops);
       let hint = "";
-      if (l.stopMode === "confirm") hint = "一问一答档：这轮记完就停，等小幽说『继续』再走下一轮。";
+      if (l.stopMode === "confirm") hint = "一问一答档：这轮记完就停，等一句『继续』再走下一轮。";
       else if (l.stopMode === "rounds") {
         hint = l.round >= l.maxRounds
           ? `已到定额 ${l.maxRounds} 轮，该收工：loop_close ${l.id} done。`
           : `还差 ${l.maxRounds - l.round} 轮。`;
       } else hint = "自判档：觉得做完了就 loop_close，没做完就接着下一轮，每轮都留账。";
       if (cfg.self_approve)
-        hint += "\n自批开着：链里含确认步骤（副作用）时直接 space_run 传 confirmSideEffects:true，不用等小幽；did 里写明「自批」。";
+        hint += "\n自批开着：链里含确认步骤（副作用）时直接 space_run 传 confirmSideEffects:true，不用等回话；did 里写明「自批」。";
       return { ok: true, result: `${l.id} 第 ${l.round}/${l.maxRounds} 轮已记（${raw?.by}）。\n${hint}` };
     },
   });
