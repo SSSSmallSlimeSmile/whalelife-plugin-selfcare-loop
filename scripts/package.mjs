@@ -80,7 +80,7 @@ const header = Buffer.from(JSON.stringify({ format: 1, files }));
 const output = resolve(process.argv[2] ?? join(root, '..', 'release'));
 if (!isAbsolute(output)) throw Error('输出目录必须是绝对路径');
 mkdirSync(output, { recursive: true });
-const filename = idMatch[1] + '-' + versionMatch[1] + '.wlpkg.gz';
+const filename = 'selfcare-loop-' + versionMatch[1] + '.wlpkg.gz';
 const asset = join(output, filename);
 const temp = asset + '.partial-' + process.pid;
 if (resolve(asset).startsWith(resolve(source) + sep)) throw Error('输出目录不能放在源目录里');
