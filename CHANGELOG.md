@@ -1,0 +1,14 @@
+# 更新日志
+
+## 0.1.4 — 2026-12-28
+
+- 独立建库（`whalelife-plugin-selfcare-loop`）：与父插件 `selfcare` 分包发行。
+- 定时推进加 in-flight 守卫：上一轮还排在会话里没跑完时，不再到点又推一条。
+
+## 0.1.3
+
+- 自动推进（定时往会话排一轮）、自批。
+
+## 0.1.0
+
+- loop_status / loop_start / loop_round / loop_close；停的档三档、边界档三档。
