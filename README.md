@@ -10,9 +10,9 @@
 | 工具 | 权限 | 干什么 |
 |---|---|---|
 | `loop_start` | ask | 起一个循环（任务、停的档、定额轮数、边界档）→ 返回 loop id |
-| `loop_round` | safe | 记一轮（by / did / result），回一句「下一轮该不该停」的提示 |
+| `loop_round` | ask | 记一轮（by / did / result），回一句「下一轮该不该停」的提示 |
 | `loop_status` | safe | 看账：进行中的循环、轮数、最近一轮 |
-| `loop_close` | safe | 收尾（done / stopped） |
+| `loop_close` | ask | 收尾（done / stopped） |
 
 ## 三档
 
