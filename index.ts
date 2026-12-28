@@ -13,7 +13,7 @@
  *   loose    放：还可让别的 agent 重启宿主（只此一次、先留 note）
  */
 import type { Context } from "../../../../core/context.ts";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderSelfcarePage } from "../../ui.ts";
@@ -94,8 +94,29 @@ function normConfig(raw: unknown): Config {
 export async function apply(ctx: Context) {
   const cfg: Config = normConfig(readJson<any>(CONFIG_FILE, {}));
   const loadLoops = (): Loop[] => {
-    const v = readJson<any>(STATE_FILE, []);
-    return Array.isArray(v) ? (v as Loop[]) : [];
+    let v: any;
+    try {
+      v = JSON.parse(readFileSync(STATE_FILE, "utf8").replace(/^\uFEFF/, ""));
+    } catch {
+      // 文件在但读不出来：先留一份副本，别让下一次 saveLoops 把旧账冲掉
+      if (existsSync(STATE_FILE)) {
+        try {
+          const bak = `${STATE_FILE}.bad-${Date.now()}`;
+          copyFileSync(STATE_FILE, bak);
+          log(`loops.json 读不出来，先存了一份 ${bak}`);
+        } catch {
+          /* 备份失败也照样往下走 */
+        }
+      }
+      return [];
+    }
+    const list = Array.isArray(v) ? (v as Loop[]) : [];
+    // 老数据可能缺字段：补齐，别让 nudgeText / loop_round 在 history 上崩
+    for (const l of list) {
+      l.history = Array.isArray(l.history) ? l.history : [];
+      l.round = Number(l.round) || 0;
+    }
+    return list;
   };
   const saveLoops = (loops: Loop[]) => writeJson(STATE_FILE, loops);
   const nowIso = () => new Date().toISOString();

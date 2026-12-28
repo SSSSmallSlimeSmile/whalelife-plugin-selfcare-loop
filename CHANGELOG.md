@@ -1,5 +1,9 @@
 # 更新日志
 
+## 0.1.6 — 2026-12-28
+
+- 失败路径：loops.json 读不出来（坏了 / 被截断）时不再静默当空表 —— 先把原文件备份成 loops.json.bad-<时间>，记一句日志，再返回空表（免得下次 saveLoops 把旧账冲掉）。
+- 失败路径：老数据缺 history / round 字段时读进来就补齐，nudgeText、loop_round、loop_close 不会在 undefined 上崩。
 ## 0.1.5 — 2026-12-28
 
 - 自动推进不再写死 permission: full —— 不传 permission，走宿主默认（人格权限 ?? off）。
