@@ -44,12 +44,12 @@ type Loop = {
   history: Round[];
 };
 
-type Config = { stop_mode: StopMode; max_rounds: number; boundary: Boundary; self_approve: boolean; auto_advance: boolean; advance_minutes: number };
+type Config = { stop_mode: StopMode; max_rounds: number; boundary: Boundary; self_approve: boolean; auto_advance: boolean; advance_minutes: number; report_every_round: boolean };
 
-const DEFAULTS: Config = { stop_mode: "rounds", max_rounds: 5, boundary: "normal", self_approve: false, auto_advance: true, advance_minutes: 10 };
+const DEFAULTS: Config = { stop_mode: "rounds", max_rounds: 5, boundary: "normal", self_approve: false, auto_advance: true, advance_minutes: 10, report_every_round: false };
 
 const BOUNDARY_TEXT: Record<Boundary, string> = {
-  careful: "谨：只调自己已有的工具，不派无头 agent。",
+  careful: "谨：只读——只调安全的只读工具；写文件 / 执行命令 / 派无头 agent 会被宿主拦下。",
   normal: "常：可派无头 agent，可 reload 插件 / 起服务。",
   loose: "放：还可让别的 agent 重启宿主（只此一次、先留 note）。",
 };
@@ -88,6 +88,7 @@ function normConfig(raw: unknown): Config {
   return {
     stop_mode: stopMode, max_rounds: maxRounds, boundary, self_approve: input.self_approve === true,
     auto_advance: input.auto_advance !== false, advance_minutes: advanceMinutes,
+    report_every_round: input.report_every_round === true,
   };
 }
 
@@ -145,6 +146,7 @@ export async function apply(ctx: Context) {
     return [
       head, task, last,
       `这是定时唤醒（不是别人发的消息）。先 loop_status 看账，再走第 ${l.round + 1} 轮：自己决定这轮自己干还是派给无头 agent；做完用 loop_round 记一笔（id=${l.id}，by / did / result）。做完觉得够了就 loop_close。`,
+      ...(cfg.report_every_round ? ["这轮完事有结论就报一句，没结论不吭声。"] : []),
     ].join("\n");
   };
 
@@ -166,10 +168,13 @@ export async function apply(ctx: Context) {
       try {
         // 不 await：这个 Promise 要等那一轮真跑完才 resolve（可能几十分钟），
         // 等它的话 30 秒一探的定时器全堵在这儿。马上记 lastNudgeAt 防重复推，失败再清掉。
+        // 边界档做成真约束：谨档这一轮按「ask」权限跑——宿主只放行 safe（只读）工具，
+        // 写文件、执行命令、派无头 agent 会被挡（loop_round/loop_close 是 safe，记不了账就糟了，所以它们改成了 safe）。
+        // 常 / 放：不传 permission，走宿主默认（人格权限 ?? off）。
         const pending = Promise.resolve(
           ctx.sessions.enqueue({
             text: nudgeText(l),
-            // 不指定 permission：走宿主默认（人格权限 ?? off），要全权得手动选。
+            ...(l.boundary === "careful" ? { permission: "ask" as const } : {}),
             priority: -40,
             key: `loop-pump:${l.id}`,
             origin: { action: "selfcare:loop_pump" } as any,
@@ -230,7 +235,8 @@ export async function apply(ctx: Context) {
       const autoText = cfg.auto_advance
         ? `自动推进：开（每 ${cfg.advance_minutes} 分钟往会话排一轮；到上限就催收工）`
         : "自动推进：关";
-      return { ok: true, result: `${lines.join("\n")}\n\n设置：${STOP_TEXT[cfg.stop_mode]} ${BOUNDARY_TEXT[cfg.boundary]} ${approveText}\n${autoText}` };
+      const reportText = cfg.report_every_round ? "每轮报：开" : "每轮报：关";
+      return { ok: true, result: `${lines.join("\n")}\n\n设置：${STOP_TEXT[cfg.stop_mode]} ${BOUNDARY_TEXT[cfg.boundary]} ${approveText}\n${autoText}\n${reportText}` };
     },
   });
 
@@ -282,7 +288,7 @@ export async function apply(ctx: Context) {
   ctx.tools.register({
     name: "loop_round",
     description: "记一轮循环：谁做的（by）、做了什么（did）、结果（result）。会返回下一轮该不该停的提示。",
-    danger: "ask",
+    danger: "safe",
     schema: {
       type: "object",
       properties: {
@@ -324,7 +330,7 @@ export async function apply(ctx: Context) {
   ctx.tools.register({
     name: "loop_close",
     description: "给循环长任务收尾：标 done（做完了）或 stopped（叫停/停手）。",
-    danger: "ask",
+    danger: "safe",
     schema: {
       type: "object",
       properties: {
@@ -382,6 +388,7 @@ export async function apply(ctx: Context) {
       cfg.self_approve = next.self_approve;
       cfg.auto_advance = next.auto_advance;
       cfg.advance_minutes = next.advance_minutes;
+      cfg.report_every_round = next.report_every_round;
       reply(200, { ok: true, config: next });
     } catch (error: any) {
       reply(400, { ok: false, error: String(error?.message ?? error) });

@@ -21,14 +21,15 @@
 | 工具 | 权限 | 干什么 |
 |---|---|---|
 | `loop_start` | ask | 起一个循环（任务、停的档、定额轮数、边界档）→ 返回 loop id |
-| `loop_round` | ask | 记一轮（by / did / result），回一句「下一轮该不该停」的提示 |
+| `loop_round` | safe | 记一轮（by / did / result），回一句「下一轮该不该停」的提示 |
 | `loop_status` | safe | 看账：进行中的循环、轮数、最近一轮 |
-| `loop_close` | ask | 收尾（done / stopped） |
+| `loop_close` | safe | 收尾（done / stopped） |
 
 ## 三档
 
 - **停的档**（`stop_mode`）：`confirm` 一问一答 / `rounds` 定额（默认，`max_rounds` 5）/ `self` 自判
-- **边界档**（`boundary`）：`careful` 谨 / `normal` 常（默认）/ `loose` 放
+- **边界档**（`boundary`）：`careful` 谨（定时推进那一轮按 `ask` 权限跑：只放 safe 只读工具，写文件/执行命令/派无头 agent 会被宿主挡）/ `normal` 常（默认）/ `loose` 放
+- **每轮报**（`report_every_round`，默认关）：开着时定时唤醒多一句「这轮完事有结论就报一句」
 - **自动推进**（`auto_pump`，默认开，间隔默认 10 分钟）：到点自己往会话里排一轮；上一轮还排着没跑完时不重复推
 
 ## 页面

@@ -1,6 +1,6 @@
 id: loop
 name: 自我迭代
 description: 循环长任务的账本：状态落盘、一轮一行，断了能续；停的档和边界档可调。
-version: 0.1.6
+version: 0.1.7
 apiVersion: "1.0.0"
 depends: [web, sessions, tools]
