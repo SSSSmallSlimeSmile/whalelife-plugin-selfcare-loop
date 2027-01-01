@@ -1,4 +1,4 @@
-# 自我迭代 · selfcare/loop
+# <img src="./kan.png" width="64" height="64" align="middle" alt="勘"> 自我迭代 · selfcare/loop
 
 「自诊」（`selfcare`）的子插件：**循环长任务的账本**。一轮一行，状态落盘，断了能续。
 
